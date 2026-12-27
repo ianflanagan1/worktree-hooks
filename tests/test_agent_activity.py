@@ -140,6 +140,14 @@ def test_a_session_resumed_in_another_process_has_none_of_the_earlier_ones_tasks
     assert user_records(env) == {"s1": {"pid": 5353, "state": "idle", "background": []}}
 
 
+def test_a_compaction_leaves_the_state_as_it_was(repo, env):
+    event = {"session_id": "s1", "cwd": str(repo)}
+    hook("busy", event, env)
+    hook("idle", event | {"hook_event_name": "SessionStart", "source": "compact"}, env)
+    assert sessions(repo / ".git") == {"s1": {"pid": 4242, "state": "busy"}}
+    assert user_records(env)["s1"]["state"] == "busy"
+
+
 def test_background_work_that_is_not_as_expected_is_skipped(repo, env):
     stop(repo, env, SHELL, "odd", {"type": "shell"}, {"id": "m1", "description": 3})
     assert user_records(env)["s1"]["background"] == [

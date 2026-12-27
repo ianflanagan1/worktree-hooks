@@ -18,6 +18,9 @@ resumes it by itself when the work finishes. What's running is Claude Code's own
 gives with Stop. Between those, the last list from the same process stands, so interrupting a
 turn, which fires no Stop, doesn't lose it.
 
+SessionStart also fires when a conversation is compacted, which can be in the middle of a turn, so
+that one changes nothing.
+
 The pid is Claude Code's own, from CLAUDE_PID, so a reader can tell a session that crashed
 without ending. It never stops the session: any failure leaves nothing recorded.
 
@@ -38,6 +41,8 @@ SESSIONS = "claude-sessions"
 STATES = ("busy", "idle")
 BACKGROUND = "background"
 END = "end"
+# The source of a SessionStart that isn't the session starting, but its conversation compacted.
+COMPACT = "compact"
 
 
 def record(state: str, pid: int) -> dict:
@@ -88,7 +93,7 @@ def main(argv: list[str]) -> int:
         event = json.load(sys.stdin)
     except json.JSONDecodeError:
         return 0
-    if not isinstance(event, dict):
+    if not isinstance(event, dict) or event.get("source") == COMPACT:
         return 0
     name = file_name(str(event.get("session_id", "")))
     if name is None:

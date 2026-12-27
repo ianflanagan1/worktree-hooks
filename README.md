@@ -33,6 +33,8 @@ A second file, `~/.local/state/claude-sessions/<session id>.json` (under `$XDG_S
 
 What's running is the list Claude Code gives the `Stop` hook as `background_tasks`, without each command, which can hold a secret. Until the next `Stop` the last list from the same process stands.
 
+`SessionStart` also fires when Claude Code compacts the conversation, often in the middle of a turn, so that one changes nothing.
+
 The pid is Claude Code's own, from `CLAUDE_PID`, so a reader can ignore the file of a session that crashed without ending. A reader should also ignore the session it runs in, named by `CLAUDE_CODE_SESSION_ID`: repo-fix run by Claude would otherwise leave its own worktree alone.
 
 Three limits: a turn you interrupt doesn't fire `Stop`, so the session stays busy, and what that turn started in the background isn't listed, until its next turn ends; a session that moves to another worktree mid-session leaves its record in the first until it ends; and background work that never ends, such as a dev server, keeps the session's state at `background`. All err on the side of leaving a worktree alone.
