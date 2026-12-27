@@ -4,7 +4,7 @@ A Claude Code plugin that makes parallel worktrees safe to work in, when several
 
 | Hook | When | What |
 |---|---|---|
-| `SessionStart`, `UserPromptSubmit`, `Stop`, `SessionEnd` | as a session starts, takes a prompt, finishes its turn and ends | Records whether the session is busy or idle in the git directory of the worktree it's in. [repo-fix](../../cli/repo-tools) leaves a worktree alone while a session is busy there, so it never commits, rebases or merges under Claude's feet. |
+| `SessionStart`, `UserPromptSubmit`, `Stop`, `SessionEnd` | as a session starts, takes a prompt, finishes its turn and ends | Records whether the session is busy, idle, or idle with work still running in the background, in the git directory of the worktree it's in. [repo-fix](../../cli/repo-tools) leaves a worktree alone while a session is busy there or has work in the background, so it never commits, rebases or merges under Claude's feet. Also records what's running for [claude-sessions](../../cli/claude-sessions) to show. |
 | `PreToolUse` on `Bash` | before each shell command | Refuses a `git worktree remove` that would lose work: commits on no branch, which git doesn't check for, or, with `--force`, uncommitted changes. It's the check `worktree-env rm` makes, for a removal that skips it. |
 
 Claude Code's own `ExitWorktree` already refuses to remove a worktree with uncommitted files or unmerged commits, so it needs no hook.
@@ -17,9 +17,25 @@ One file per session, `<git-dir>/claude-sessions/<session id>.json`, where `<git
 {"pid": 4242, "state": "busy"}
 ```
 
+`state` is one of:
+
+| State | Meaning |
+|---|---|
+| `busy` | In the middle of a turn |
+| `background` | Its turn has ended, but work it started in the background, such as a shell command or a subagent, is still running. Claude Code resumes it by itself when the work finishes, so treat it as busy |
+| `idle` | Its turn has ended and nothing is running |
+
+A second file, `~/.local/state/claude-sessions/<session id>.json` (under `$XDG_STATE_HOME` when that's set), holds the same with what's running, for every session, in a repository or not:
+
+```json
+{"pid": 4242, "state": "background", "background": [{"id": "b1", "type": "shell", "description": "Run the tests"}]}
+```
+
+What's running is the list Claude Code gives the `Stop` hook as `background_tasks`, without each command, which can hold a secret. Until the next `Stop` the last list from the same process stands.
+
 The pid is Claude Code's own, from `CLAUDE_PID`, so a reader can ignore the file of a session that crashed without ending. A reader should also ignore the session it runs in, named by `CLAUDE_CODE_SESSION_ID`: repo-fix run by Claude would otherwise leave its own worktree alone.
 
-Two limits: a turn you interrupt may not fire `Stop`, so the session stays busy until its next turn ends; and a session that moves to another worktree mid-session leaves its record in the first until it ends. Both err on the side of leaving a worktree alone.
+Three limits: a turn you interrupt doesn't fire `Stop`, so the session stays busy, and what that turn started in the background isn't listed, until its next turn ends; a session that moves to another worktree mid-session leaves its record in the first until it ends; and background work that never ends, such as a dev server, keeps the session's state at `background`. All err on the side of leaving a worktree alone.
 
 ## Install
 
