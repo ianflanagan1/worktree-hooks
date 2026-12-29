@@ -1,7 +1,7 @@
 [project]
 name = "worktree-hooks"
 version = "0.1.0"
-description = "Claude Code hooks that make parallel worktrees safe: recording when a session is busy in one, and refusing a worktree removal that would lose work."
+description = "Claude Code hooks that make parallel worktrees safe: recording when a session is busy in one, refusing a worktree removal that would lose work, and keeping agents' changes out of main checkouts on the agent worktree pool."
 requires-python = ">=3.13"
 dependencies = []
 

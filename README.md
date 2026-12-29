@@ -6,8 +6,29 @@ A Claude Code plugin that makes parallel worktrees safe to work in, when several
 |---|---|---|
 | `SessionStart`, `UserPromptSubmit`, `Stop`, `SessionEnd` | as a session starts, takes a prompt, finishes its turn and ends | Records whether the session is busy, idle, or idle with work still running in the background, in the git directory of the worktree it's in. [repo-fix](../../cli/repo-tools) leaves a worktree alone while a session is busy there or has work in the background, so it never commits, rebases or merges under Claude's feet. Also records what's running for [claude-sessions](../../cli/claude-sessions) to show. |
 | `PreToolUse` on `Bash` | before each shell command | Refuses a `git worktree remove` that would lose work: commits on no branch, which git doesn't check for, or, with `--force`, uncommitted changes. It's the check `worktree-env rm` makes, for a removal that skips it. |
+| `PreToolUse` on the edit tools and `Bash`, `UserPromptSubmit` | before each edit and shell command, and on each prompt | Refuses an edit or a `git commit` in the main checkout of a repository on the [agent worktree pool](../../go/agent-worktrees), where work left behind stops other sessions from landing, and says to take a slot. See [Main checkouts](#main-checkouts). |
 
 Claude Code's own `ExitWorktree` already refuses to remove a worktree with uncommitted files or unmerged commits, so it needs no hook.
+
+## Main checkouts
+
+`guard_main_checkout.py` covers a repository with a `.config/agent-worktrees.toml` or `agent-worktrees.toml`. It leaves alone:
+
+- linked worktrees: the pool's slots, and the ones [worktree-env](../../cli/worktree-env) makes, whose containers a slot can't have;
+- a repository with no commit yet, which can't have a slot;
+- files git ignores, and those in `.git`;
+- the `/ianf-commit` skills, which only the user can start;
+- a session the user has allowed.
+
+To allow a session, send it a prompt with this on a line of its own. It lasts until the session's process ends, and a pasted or quoted line doesn't count:
+
+```
+allow-main-checkout
+```
+
+Every refusal is logged in `~/.local/state/worktree-hooks/refusals.jsonl` (under `$XDG_STATE_HOME` when that's set), with its time, session, tool and target. A few are normal. Many mean that the guidance isn't working, or that the hook stops work it should allow, so the hook tells the user at a session's third refusal, when it also tells Claude to stop, and at every fifth session refused within 7 days.
+
+It reads shell commands for `git commit` only, so a command can still change files in a main checkout; the commit is then refused. It can't see a commit that a script makes, or one in a directory it can't work out, such as a variable set by a loop. A task that changes other repositories must use their slots itself, as php-preset-ianf-strict-2's `projects:update` does.
 
 ## What's recorded
 
