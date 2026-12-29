@@ -6,7 +6,7 @@ files = ["//github.com/ianflanagan1/repo-tools/src/repo_list/agents.py"]
 
 ["COUPLED:session-background:"]
 relations = ["="]
-files = ["//github.com/ianflanagan1/claude-sessions/src/claude_sessions/background.py"]
+files = ["//github.com/ianflanagan1/claude-sessions/internal/taskfiles/taskfiles.go"]
 why = "claude-sessions reads the user's records agent_activity.py writes, so both must name the same directory and the same JSON fields"
 
 # Written by coupled --update: each group as it was last reviewed. Don't edit below this line.
@@ -16,5 +16,5 @@ definition = "4eb5ea556a8a5dbe"
 "COUPLED:claude-sessions: agent-activity" = {}
 
 [reviewed."COUPLED:session-background:"]
-definition = "5d21386f10f5b5be"
+definition = "0e466f0195de3920"
 "COUPLED:session-background: writer" = {}
