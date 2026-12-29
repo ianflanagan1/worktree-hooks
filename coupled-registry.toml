@@ -9,6 +9,11 @@ relations = ["="]
 files = ["//github.com/ianflanagan1/claude-sessions/internal/taskfiles/taskfiles.go"]
 why = "claude-sessions reads the user's records agent_activity.py writes, so both must name the same directory and the same JSON fields"
 
+["COUPLED:worktree-env-branch-file:"]
+relations = ["="]
+files = ["//github.com/ianflanagan1/worktree-env/src/worktree_env/made_for.py"]
+why = "worktree-env writes the branch a worktree was made for to the file guard_main_checkout.py reads"
+
 # Written by coupled --update: each group as it was last reviewed. Don't edit below this line.
 
 [reviewed."COUPLED:claude-sessions:"]
@@ -18,3 +23,7 @@ definition = "4eb5ea556a8a5dbe"
 [reviewed."COUPLED:session-background:"]
 definition = "0e466f0195de3920"
 "COUPLED:session-background: writer" = {}
+
+[reviewed."COUPLED:worktree-env-branch-file:"]
+definition = "6ddeca4629a615ea"
+"COUPLED:worktree-env-branch-file: guard" = {}

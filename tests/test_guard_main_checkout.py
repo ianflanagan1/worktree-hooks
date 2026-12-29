@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from guard_main_checkout import allows, commit_directories
+from guard_main_checkout import allows, branch_switches, commit_directories
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "guard_main_checkout.py"
 HERE = Path("/here")
@@ -56,6 +56,32 @@ def test_a_commit_is_found_in_the_directory_it_runs_in(command: str, directories
 )
 def test_a_command_that_commits_nowhere_known_has_no_directory(command: str):
     assert commit_directories(command, HERE) == []
+
+
+# --- Finding what a command switches to
+
+
+@pytest.mark.parametrize(
+    ("command", "switches"),
+    [
+        ("git switch other", [("/here", "other")]),
+        ("git switch -", [("/here", "-")]),
+        ("git switch -c new main", [("/here", "new")]),
+        ("git switch --create=new", [("/here", "--create=new")]),
+        ("git switch --detach main", [("/here", "--detach")]),
+        ("cd /a && git checkout other", [("/a", "other")]),
+        ("git -C /a checkout -b new main", [("/a", "new")]),
+        ("git checkout -- file", []),
+        ("git checkout main file", []),
+        ("git switch --help", []),
+        ("git branch other", []),
+        ("echo git switch other", []),
+    ],
+)
+def test_a_switch_is_found_with_its_directory_and_target(
+    command: str, switches: list[tuple[str, str]]
+):
+    assert branch_switches(command, HERE) == [(Path(d), target) for d, target in switches]
 
 
 # --- Reading the user's permission
@@ -269,3 +295,53 @@ def test_a_refusal_is_logged_with_what_it_refused(sandbox: Sandbox):
 
 def test_an_event_that_cannot_be_read_stops_nothing(sandbox: Sandbox):
     assert sandbox.run("check", {}) == {}
+
+
+# --- Keeping a worktree of worktree-env's on its branch
+
+
+@pytest.fixture
+def made_for_feature(sandbox: Sandbox) -> Path:
+    """A worktree on the branch feature, recorded as `worktree-env new feature` records it."""
+    worktree = sandbox.repo.parent / "repo-wt1"
+    sandbox.git("branch", "other")
+    sandbox.git("worktree", "add", "--quiet", "-b", "feature", str(worktree))
+    (sandbox.repo / ".git" / "worktrees" / "repo-wt1" / "worktree-env-branch").write_text(
+        "feature\n"
+    )
+    return worktree
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["git switch other", "git switch -c new", "git checkout other", "git checkout --detach"],
+)
+def test_switching_a_worktree_from_the_branch_it_was_made_for_is_refused(
+    sandbox: Sandbox, made_for_feature: Path, command: str
+):
+    output = sandbox.bash(f"cd {made_for_feature} && {command}")
+    assert refused(output)
+    assert "made it for the branch feature" in reason(output)
+
+
+@pytest.mark.parametrize(
+    "command", ["git switch feature", "git checkout .gitignore", "git checkout -- .gitignore"]
+)
+def test_returning_to_its_branch_and_restoring_files_there_run(
+    sandbox: Sandbox, made_for_feature: Path, command: str
+):
+    assert sandbox.bash(f"cd {made_for_feature} && {command}") == {}
+
+
+def test_allowing_the_main_checkout_does_not_allow_switching(
+    sandbox: Sandbox, made_for_feature: Path
+):
+    sandbox.run("prompt", {"session_id": "s1", "prompt": "allow-main-checkout"})
+    assert refused(sandbox.bash(f"git -C {made_for_feature} switch other"))
+
+
+def test_other_worktrees_may_switch_branches(sandbox: Sandbox):
+    worktree = sandbox.repo.parent / "wt"
+    sandbox.git("worktree", "add", "--quiet", "-b", "feature", str(worktree))
+    assert sandbox.bash(f"cd {worktree} && git switch -c new") == {}
+    assert sandbox.bash("git switch -c another") == {}

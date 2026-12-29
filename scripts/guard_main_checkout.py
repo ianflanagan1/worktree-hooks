@@ -5,11 +5,15 @@ As `check`, Claude Code runs it before each Write, Edit, MultiEdit, NotebookEdit
 refuses an edit of a file in such a checkout, and a `git commit` there, and says to take a slot.
 It leaves alone:
 
-- linked worktrees: the pool's slots, and those worktree-env makes, which have containers;
+- linked worktrees: the pool's slots, and those worktree-env makes;
 - a repository with no commit yet, which can't have a slot;
 - files git ignores, and those in .git;
 - the agent that runs the /ianf-commit skills, which only the user starts;
 - a session the user has allowed.
+
+It also refuses to switch a worktree that worktree-env made to another branch than the one it was
+made for: its containers' data belongs to that branch, and slots land on it there. The user can
+still switch it.
 
 As `prompt`, Claude Code runs it on each prompt. A line of the prompt that is exactly
 `allow-main-checkout`, outside anything pasted, allows the session until its process ends.
@@ -34,6 +38,8 @@ import sys
 import time
 from pathlib import Path
 
+# In the git directory of a worktree worktree-env made: the branch it was made for.
+MADE_FOR = "worktree-env-branch"  # COUPLED:worktree-env-branch-file: guard
 POOL_FILES = (".config/agent-worktrees.toml", "agent-worktrees.toml")
 # Runs the /ianf-commit skills, which Claude can't start by itself.
 COMMIT_AGENT = "ianf-commit-worker"
@@ -69,9 +75,26 @@ GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
 
 
 def commit_directories(command: str, cwd: Path) -> list[Path]:
-    """The directory of each `git commit` in a shell command run in cwd. One whose directory
-    can't be told, as when it's in a variable the command doesn't set, is left out."""
-    found: list[Path] = []
+    """The directory of each `git commit` in a shell command run in cwd."""
+    return [directory for directory, args in _git_commands(command, cwd) if args[:1] == ["commit"]]
+
+
+def branch_switches(command: str, cwd: Path) -> list[tuple[Path, str]]:
+    """The directory of each `git switch`, and `git checkout` that may switch branches, in a shell
+    command run in cwd, with the branch it names. `git checkout <name>` may restore a file
+    instead, which only the repository can tell."""
+    return [
+        (directory, target)
+        for directory, args in _git_commands(command, cwd)
+        if (target := _switch_target(args)) is not None
+    ]
+
+
+def _git_commands(command: str, cwd: Path) -> list[tuple[Path, list[str]]]:
+    """Each git command in a shell command run in cwd: its directory, and its words from the
+    subcommand on. One whose directory can't be told, as when it's in a variable the command
+    doesn't set, is left out."""
+    found: list[tuple[Path, list[str]]] = []
     directory: Path | None = cwd
     outer: list[Path | None] = []
     variables = dict(os.environ)
@@ -85,10 +108,11 @@ def commit_directories(command: str, cwd: Path) -> list[Path]:
         if words and words[0] in ("cd", "pushd"):
             paths = [w for w in words[1:] if not w.startswith("-")]
             directory = _within(directory, paths[0] if paths else "~", variables)
-        elif (into := _commits_in(words)) is not None:
+        elif (git := _git_in(words)) is not None:
+            into, args = git
             where = _within(directory, into, variables)
             if where is not None:
-                found.append(where)
+                found.append((where, args))
         for character in word:
             if character == "(":
                 outer.append(directory)
@@ -116,6 +140,9 @@ def main(argv: list[str]) -> int:
     if argv[1] == "prompt":
         if allows(str(event.get("prompt", ""))):
             _allow(session)
+        return 0
+    if (switch := _switch_away(event)) is not None:
+        _refuse_switch(*switch)
         return 0
     if event.get("agent_type") == COMMIT_AGENT or _allowed(session):
         return 0
@@ -164,9 +191,9 @@ def _command(words: list[str], variables: dict[str, str]) -> list[str]:
     return words[i:]
 
 
-def _commits_in(words: list[str]) -> str | None:
-    """The directory git is told to commit in, "." when it isn't told, or None for a command that
-    isn't `git commit`."""
+def _git_in(words: list[str]) -> tuple[str, list[str]] | None:
+    """The directory git is told to run in, "." when it isn't told, and its words from the
+    subcommand on, or None for a command that isn't git."""
     if not words or Path(words[0]).name != "git":
         return None
     directory = "."
@@ -177,7 +204,22 @@ def _commits_in(words: list[str]) -> str | None:
                 directory = words[i + 1]
             i += 1
         i += 1
-    return directory if words[i : i + 1] == ["commit"] else None
+    return directory, words[i:]
+
+
+def _switch_target(args: list[str]) -> str | None:
+    """The branch a git command switches to, or the option by which it leaves every branch, or
+    None when it switches nothing."""
+    if args[:1] not in (["switch"], ["checkout"]) or {"-h", "--help"} & set(args):
+        return None
+    if detaching := {"-d", "--detach"} & set(args):
+        return detaching.pop()
+    names = [arg for arg in args[1:] if arg == "-" or not arg.startswith("-")]
+    if args[0] == "switch":
+        return names[0] if names else args[-1] if len(args) > 1 else None
+    if {"-b", "-B", "--orphan"} & set(args):
+        return names[0] if names else None
+    return names[0] if len(names) == 1 and "--" not in args else None
 
 
 def _within(directory: Path | None, path: str, variables: dict[str, str]) -> Path | None:
@@ -216,6 +258,41 @@ def _changes(event: dict) -> list[tuple[Path, Path | None]]:
     return [(file, checkout)]
 
 
+def _switch_away(event: dict) -> tuple[Path, str] | None:
+    """The first worktree of worktree-env's the call would switch away from the branch it was made
+    for, with that branch."""
+    inputs = event.get("tool_input")
+    if event.get("tool_name") != "Bash" or not isinstance(inputs, dict):
+        return None
+    cwd = Path(str(event.get("cwd", ".")))
+    for directory, target in branch_switches(str(inputs.get("command", "")), cwd):
+        branch = _made_for(directory.resolve())
+        if branch is not None and target != branch and not _is_file_only(directory, target):
+            return directory, branch
+    return None
+
+
+def _made_for(directory: Path) -> str | None:
+    """The branch worktree-env made the worktree directory is in for, or None when it's in none."""
+    for root in (directory, *directory.parents):
+        git = root / ".git"
+        if git.is_dir():
+            return None
+        if git.is_file():
+            try:
+                git_directory = root / git.read_text().strip().removeprefix("gitdir: ")
+                return (git_directory / MADE_FOR).read_text().strip() or None
+            except OSError:
+                return None
+    return None
+
+
+def _is_file_only(directory: Path, target: str) -> bool:
+    """Whether target names a file there and no commit, so `git checkout` restores it."""
+    is_commit = _git(directory, "rev-parse", "--verify", "--quiet", f"{target}^{{commit}}")
+    return (directory / target).exists() and not is_commit
+
+
 def _main_checkout(directory: Path) -> Path | None:
     """The main checkout directory is in, when its repository is on the pool and has a commit."""
     for root in (directory, *directory.parents):
@@ -242,6 +319,16 @@ def _git(repo: Path, *args: str) -> bool:
     )
 
 
+def _refuse_switch(worktree: Path, branch: str) -> None:
+    reason = (
+        f"Not switching {worktree}: worktree-env made it for the branch {branch}, whose data its "
+        "containers hold and which agents' slots land on there. Leave it on that branch. If the "
+        "work belongs on another branch, ask the user to open a worktree for it with "
+        "`worktree-env new <branch>`."
+    )
+    _deny(reason, None)
+
+
 def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
     now = time.time()
     recent = [entry for entry in _refusals() if entry["time"] > now - WEEK]
@@ -254,10 +341,10 @@ def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
         "worktree pool, where other sessions land, so agents work in a slot. Run the ianf-slot "
         "skill and make the change there. If you already have uncommitted changes here, move "
         "them: `git stash push --include-untracked -- <your files>` here, then `git stash pop` in "
-        "the slot. Work that needs the project's containers goes in a worktree made with "
-        "`worktree-env new`, where the repository has .config/ianf-worktree-env.toml. If neither "
-        "can do it, tell the user why, and that they can allow this session with a prompt that "
-        f"has {PERMISSION} on a line of its own. Don't write the file another way."
+        "the slot. To test in the project's containers, land the work, then run them in the "
+        "checkout it landed on. If a slot can't do it, tell the user why, and that they can allow "
+        f"this session with a prompt that has {PERMISSION} on a line of its own. "
+        "Don't write the file another way."
     )
     message = None
     if in_session >= SESSION_LIMIT:
@@ -274,6 +361,11 @@ def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
             f"guard-main-checkout has refused {sessions} sessions in the last 7 days. The guidance "
             f"on slots or the hook may need a change: see {_state() / 'refusals.jsonl'}."
         )
+    _deny(reason, message)
+
+
+def _deny(reason: str, message: str | None) -> None:
+    """Refuses the call, telling Claude reason and, when there is one, the user message."""
     output: dict = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
