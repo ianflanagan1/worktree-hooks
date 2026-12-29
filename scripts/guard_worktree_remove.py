@@ -3,7 +3,7 @@ check for, or, when forced, uncommitted changes.
 
 Claude Code runs it before each Bash command, with the call as JSON on stdin. Exit 2 blocks the
 command and tells Claude why; anything else lets it run. A path that isn't a worktree is left
-for git to refuse. It's the same check `worktree-env rm` makes.
+for git to refuse. It's the same check `stack-worktrees rm` makes.
 
 Usage: python3 -I guard_worktree_remove.py
 """

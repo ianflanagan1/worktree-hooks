@@ -297,16 +297,16 @@ def test_an_event_that_cannot_be_read_stops_nothing(sandbox: Sandbox):
     assert sandbox.run("check", {}) == {}
 
 
-# --- Keeping a worktree of worktree-env's on its branch
+# --- Keeping a stack worktree on its branch
 
 
 @pytest.fixture
 def made_for_feature(sandbox: Sandbox) -> Path:
-    """A worktree on the branch feature, recorded as `worktree-env new feature` records it."""
+    """A worktree on the branch feature, recorded as `stack-worktrees new feature` records it."""
     worktree = sandbox.repo.parent / "repo-wt1"
     sandbox.git("branch", "other")
     sandbox.git("worktree", "add", "--quiet", "-b", "feature", str(worktree))
-    (sandbox.repo / ".git" / "worktrees" / "repo-wt1" / "worktree-env-branch").write_text(
+    (sandbox.repo / ".git" / "worktrees" / "repo-wt1" / "stack-worktrees-branch").write_text(
         "feature\n"
     )
     return worktree

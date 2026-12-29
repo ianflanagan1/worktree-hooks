@@ -5,13 +5,13 @@ As `check`, Claude Code runs it before each Write, Edit, MultiEdit, NotebookEdit
 refuses an edit of a file in such a checkout, and a `git commit` there, and says to take a slot.
 It leaves alone:
 
-- linked worktrees: the pool's slots, and those worktree-env makes;
+- linked worktrees: the pool's slots, and those stack-worktrees makes;
 - a repository with no commit yet, which can't have a slot;
 - files git ignores, and those in .git;
 - the agent that runs the /ianf-commit skills, which only the user starts;
 - a session the user has allowed.
 
-It also refuses to switch a worktree that worktree-env made to another branch than the one it was
+It also refuses to switch a worktree that stack-worktrees made to another branch than the one it was
 made for: its containers' data belongs to that branch, and slots land on it there. The user can
 still switch it.
 
@@ -38,8 +38,8 @@ import sys
 import time
 from pathlib import Path
 
-# In the git directory of a worktree worktree-env made: the branch it was made for.
-MADE_FOR = "worktree-env-branch"  # COUPLED:worktree-env-branch-file: guard
+# In the git directory of a worktree stack-worktrees made: the branch it was made for.
+MADE_FOR = "stack-worktrees-branch"  # COUPLED:stack-worktrees-branch-file: guard
 POOL_FILES = (".config/agent-worktrees.toml", "agent-worktrees.toml")
 # Runs the /ianf-commit skills, which Claude can't start by itself.
 COMMIT_AGENT = "ianf-commit-worker"
@@ -259,8 +259,8 @@ def _changes(event: dict) -> list[tuple[Path, Path | None]]:
 
 
 def _switch_away(event: dict) -> tuple[Path, str] | None:
-    """The first worktree of worktree-env's the call would switch away from the branch it was made
-    for, with that branch."""
+    """The first stack worktree the call would switch away from the branch it was made for, with
+    that branch."""
     inputs = event.get("tool_input")
     if event.get("tool_name") != "Bash" or not isinstance(inputs, dict):
         return None
@@ -273,7 +273,7 @@ def _switch_away(event: dict) -> tuple[Path, str] | None:
 
 
 def _made_for(directory: Path) -> str | None:
-    """The branch worktree-env made the worktree directory is in for, or None when it's in none."""
+    """The branch the stack worktree directory is in was made for, or None when it's in none."""
     for root in (directory, *directory.parents):
         git = root / ".git"
         if git.is_dir():
@@ -321,10 +321,10 @@ def _git(repo: Path, *args: str) -> bool:
 
 def _refuse_switch(worktree: Path, branch: str) -> None:
     reason = (
-        f"Not switching {worktree}: worktree-env made it for the branch {branch}, whose data its "
-        "containers hold and which agents' slots land on there. Leave it on that branch. If the "
+        f"Not switching {worktree}: stack-worktrees made it for the branch {branch}, whose data "
+        "its containers hold and which pool slots land on there. Leave it on that branch. If the "
         "work belongs on another branch, ask the user to open a worktree for it with "
-        "`worktree-env new <branch>`."
+        "`stack-worktrees new <branch>`."
     )
     _deny(reason, None)
 
