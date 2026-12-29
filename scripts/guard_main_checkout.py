@@ -1,4 +1,4 @@
-"""Keeps agents' changes out of the main checkout of a repository on the agent worktree pool,
+"""Keeps agents' changes out of the main checkout of a repository on the worktree pool,
 where work left uncommitted stops other sessions from landing.
 
 As `check`, Claude Code runs it before each Write, Edit, MultiEdit, NotebookEdit and Bash call. It
@@ -40,7 +40,7 @@ from pathlib import Path
 
 # In the git directory of a worktree stack-worktrees made: the branch it was made for.
 MADE_FOR = "stack-worktrees-branch"  # COUPLED:stack-worktrees-branch-file: guard
-POOL_FILES = (".config/agent-worktrees.toml", "agent-worktrees.toml")
+POOL_FILES = (".config/pool-worktrees.toml", "pool-worktrees.toml")
 # Runs the /ianf-commit skills, which Claude can't start by itself.
 COMMIT_AGENT = "ianf-commit-worker"
 PERMISSION = "allow-main-checkout"

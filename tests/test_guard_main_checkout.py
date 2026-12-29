@@ -1,4 +1,4 @@
-"""Behaviour of keeping agents' changes out of the main checkouts of repositories on the agent
+"""Behaviour of keeping agents' changes out of the main checkouts of repositories on the
 worktree pool."""
 
 import json
@@ -123,7 +123,7 @@ class Sandbox:
             "GIT_COMMITTER_EMAIL": "t@example.com",
         }
         (self.repo / ".config").mkdir(parents=True)
-        (self.repo / ".config" / "agent-worktrees.toml").write_text('land_verify = "x"\n')
+        (self.repo / ".config" / "pool-worktrees.toml").write_text('land_verify = "x"\n')
         (self.repo / ".gitignore").write_text("/cache/\n")
         self.git("init", "--quiet", "--initial-branch=main")
 
@@ -225,7 +225,7 @@ def test_work_in_a_linked_worktree_is_left_alone(sandbox: Sandbox):
 
 
 def test_a_repository_without_a_pool_is_left_alone(sandbox: Sandbox):
-    (sandbox.repo / ".config" / "agent-worktrees.toml").unlink()
+    (sandbox.repo / ".config" / "pool-worktrees.toml").unlink()
     assert sandbox.edit(sandbox.repo / "a.py") == {}
 
 

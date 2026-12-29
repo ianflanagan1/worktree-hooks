@@ -1,6 +1,6 @@
 {
   "name": "worktree-hooks",
-  "description": "Hooks that make parallel worktrees safe: they record when a Claude Code session is busy in one, so repo-fix leaves it alone, refuse a git worktree remove that would lose work, and keep agents' changes out of main checkouts on the agent worktree pool.",
+  "description": "Hooks that make parallel worktrees safe: they record when a Claude Code session is busy in one, so repo-fix leaves it alone, refuse a git worktree remove that would lose work, and keep agents' changes out of main checkouts on the worktree pool.",
   "version": "0.2.0",
   "author": {
     "name": "Ian Flanagan"
