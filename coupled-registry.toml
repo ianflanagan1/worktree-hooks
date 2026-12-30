@@ -12,7 +12,7 @@ why = "claude-sessions reads the user's records agent_activity.py writes, so bot
 ["COUPLED:stack-worktrees-branch-file:"]
 relations = ["="]
 files = ["//github.com/ianflanagan1/stack-worktrees/src/stack_worktrees/made_for.py"]
-why = "stack-worktrees writes the branch a worktree was made for to the file guard_main_checkout.py reads"
+why = "stack-worktrees writes the branch a worktree was made for to the file guard_main_worktree.py reads"
 
 # Written by coupled --update: each group as it was last reviewed. Don't edit below this line.
 

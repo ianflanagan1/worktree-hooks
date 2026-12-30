@@ -6,13 +6,13 @@ A Claude Code plugin that makes parallel worktrees safe to work in, when several
 |---|---|---|
 | `SessionStart`, `UserPromptSubmit`, `Stop`, `SessionEnd` | as a session starts, takes a prompt, finishes its turn and ends | Records whether the session is busy, idle, or idle with work still running in the background, in the git directory of the worktree it's in. [repo-fix](../../cli/repo-tools) leaves a worktree alone while a session is busy there or has work in the background, so it never commits, rebases or merges under Claude's feet. Also records what's running for [claude-sessions](../../cli/claude-sessions) to show. |
 | `PreToolUse` on `Bash` | before each shell command | Refuses a `git worktree remove` that would lose work: commits on no branch, which git doesn't check for, or, with `--force`, uncommitted changes. It's the check `stack-worktrees rm` makes, for a removal that skips it. |
-| `PreToolUse` on the edit tools and `Bash`, `UserPromptSubmit` | before each edit and shell command, and on each prompt | Refuses an edit or a `git commit` in the main checkout of a repository on the [worktree pool](../../go/pool-worktrees), where work left behind stops other sessions from landing, and says to take a pool worktree. See [Main checkouts](#main-checkouts). Also refuses to switch a worktree [stack-worktrees](../../cli/stack-worktrees) made to another branch than the one it was made for. See [One branch, one worktree](#one-branch-one-worktree). |
+| `PreToolUse` on the edit tools and `Bash`, `UserPromptSubmit` | before each edit and shell command, and on each prompt | Refuses an edit or a `git commit` in the main worktree of a repository on the [worktree pool](../../go/pool-worktrees), where work left behind stops other sessions from landing, and says to take a pool worktree. See [Main worktrees](#main-worktrees). Also refuses to switch a worktree [stack-worktrees](../../cli/stack-worktrees) made to another branch than the one it was made for. See [One branch, one worktree](#one-branch-one-worktree). |
 
 Claude Code's own `ExitWorktree` already refuses to remove a worktree with uncommitted files or unmerged commits, so it needs no hook.
 
-## Main checkouts
+## Main worktrees
 
-`guard_main_checkout.py` covers a repository with a `.config/pool-worktrees.toml` or `pool-worktrees.toml`. It leaves alone:
+`guard_main_worktree.py` covers a repository with a `.config/pool-worktrees.toml` or `pool-worktrees.toml`. It leaves alone:
 
 - linked worktrees: pool worktrees, and the ones [stack-worktrees](../../cli/stack-worktrees) makes;
 - a repository with no commit yet, which can't have a pool worktree;
@@ -23,16 +23,16 @@ Claude Code's own `ExitWorktree` already refuses to remove a worktree with uncom
 To allow a session, send it a prompt with this on a line of its own. It lasts until the session's process ends, and a pasted or quoted line doesn't count:
 
 ```
-allow-main-checkout
+allow-main-worktree
 ```
 
 Every refusal is logged in `~/.local/state/worktree-hooks/refusals.jsonl` (under `$XDG_STATE_HOME` when that's set), with its time, session, tool and target. A few are normal. Many mean that the guidance isn't working, or that the hook stops work it should allow, so the hook tells the user at a session's third refusal, when it also tells Claude to stop, and at every fifth session refused within 7 days.
 
-It reads shell commands for `git commit` only, so a command can still change files in a main checkout; the commit is then refused. It can't see a commit that a script makes, or one in a directory it can't work out, such as a variable set by a loop. A task that changes other repositories must use their pool worktrees itself, as php-preset-ianf-strict-2's `projects:update` does.
+It reads shell commands for `git commit` only, so a command can still change files in a main worktree; the commit is then refused. It can't see a commit that a script makes, or one in a directory it can't work out, such as a variable set by a loop. A task that changes other repositories must use their pool worktrees itself, as php-preset-ianf-strict-2's `projects:update` does.
 
 ## One branch, one worktree
 
-`stack-worktrees new <branch>` makes a worktree for one branch, and records the branch in the worktree's git directory. `guard_main_checkout.py` refuses a `git switch`, or a `git checkout` of a branch, that Claude runs there for any other branch: the containers' data belongs to the first one, and pool worktrees working for it can't land while no checkout has it. Switching back to the recorded branch, and restoring files with `git checkout`, are allowed. Only you can switch such a worktree, in your own terminal; `allow-main-checkout` doesn't change that.
+`stack-worktrees new <branch>` makes a worktree for one branch, and records the branch in the worktree's git directory. `guard_main_worktree.py` refuses a `git switch`, or a `git checkout` of a branch, that Claude runs there for any other branch: the containers' data belongs to the first one, and pool worktrees working for it can't land while no checkout has it. Switching back to the recorded branch, and restoring files with `git checkout`, are allowed. Only you can switch such a worktree, in your own terminal; `allow-main-worktree` doesn't change that.
 
 ## What's recorded
 

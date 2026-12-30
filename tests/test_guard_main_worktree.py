@@ -1,4 +1,4 @@
-"""Behaviour of keeping agents' changes out of the main checkouts of repositories on the
+"""Behaviour of keeping agents' changes out of the main worktrees of repositories on the
 worktree pool."""
 
 import json
@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 
 import pytest
-from guard_main_checkout import allows, branch_switches, commit_directories
+from guard_main_worktree import allows, branch_switches, commit_directories
 
-SCRIPT = Path(__file__).parent.parent / "scripts" / "guard_main_checkout.py"
+SCRIPT = Path(__file__).parent.parent / "scripts" / "guard_main_worktree.py"
 HERE = Path("/here")
 
 # --- Finding where a command commits
@@ -87,17 +87,17 @@ def test_a_switch_is_found_with_its_directory_and_target(
 # --- Reading the user's permission
 
 
-def test_a_line_of_its_own_in_the_prompt_allows_the_main_checkout():
-    assert allows("Fix the port.\nallow-main-checkout\n")
+def test_a_line_of_its_own_in_the_prompt_allows_the_main_worktree():
+    assert allows("Fix the port.\nallow-main-worktree\n")
 
 
 @pytest.mark.parametrize(
     "prompt",
     [
         "Fix the port.",
-        "What does allow-main-checkout do?",
-        "> allow-main-checkout",
-        '<pasted_content id="1">\nallow-main-checkout\n</pasted_content>\nExplain',
+        "What does allow-main-worktree do?",
+        "> allow-main-worktree",
+        '<pasted_content id="1">\nallow-main-worktree\n</pasted_content>\nExplain',
     ],
 )
 def test_mentioning_quoting_or_pasting_the_line_allows_nothing(prompt: str):
@@ -186,20 +186,20 @@ def reason(output: dict) -> str:
     return output["hookSpecificOutput"]["permissionDecisionReason"]
 
 
-def test_an_edit_in_the_main_checkout_is_refused_and_told_to_take_a_slot(sandbox: Sandbox):
+def test_an_edit_in_the_main_worktree_is_refused_and_told_to_take_a_slot(sandbox: Sandbox):
     output = sandbox.edit(sandbox.repo / "src" / "new.py")
     assert refused(output)
     assert "ianf-use-pool-worktree" in reason(output)
     assert "systemMessage" not in output
 
 
-def test_an_edit_through_a_link_into_the_main_checkout_is_refused(sandbox: Sandbox):
+def test_an_edit_through_a_link_into_the_main_worktree_is_refused(sandbox: Sandbox):
     link = sandbox.repo.parent / "link"
     link.symlink_to(sandbox.repo / ".gitignore")
     assert refused(sandbox.edit(link))
 
 
-def test_a_notebook_edit_in_the_main_checkout_is_refused(sandbox: Sandbox):
+def test_a_notebook_edit_in_the_main_worktree_is_refused(sandbox: Sandbox):
     event = {
         "session_id": "s1",
         "cwd": str(sandbox.repo),
@@ -209,11 +209,11 @@ def test_a_notebook_edit_in_the_main_checkout_is_refused(sandbox: Sandbox):
     assert refused(sandbox.run("check", event))
 
 
-def test_a_commit_in_the_main_checkout_is_refused(sandbox: Sandbox):
+def test_a_commit_in_the_main_worktree_is_refused(sandbox: Sandbox):
     assert refused(sandbox.bash("git add -A && git commit -m x"))
 
 
-def test_other_commands_in_the_main_checkout_run(sandbox: Sandbox):
+def test_other_commands_in_the_main_worktree_run(sandbox: Sandbox):
     assert sandbox.bash("docker compose up --detach; git status") == {}
 
 
@@ -249,14 +249,14 @@ def test_the_commit_skills_only_the_user_starts_may_commit(sandbox: Sandbox):
 
 
 def test_the_user_can_allow_a_session_and_only_that_one(sandbox: Sandbox):
-    prompt = {"session_id": "s1", "prompt": "allow-main-checkout\nFix it"}
+    prompt = {"session_id": "s1", "prompt": "allow-main-worktree\nFix it"}
     assert sandbox.run("prompt", prompt) == {}
     assert sandbox.edit(sandbox.repo / "a.py") == {}
     assert refused(sandbox.edit(sandbox.repo / "a.py", session="s2"))
 
 
 def test_the_permission_ends_with_the_process_it_was_given_in(sandbox: Sandbox):
-    sandbox.run("prompt", {"session_id": "s1", "prompt": "allow-main-checkout"})
+    sandbox.run("prompt", {"session_id": "s1", "prompt": "allow-main-worktree"})
     assert refused(sandbox.edit(sandbox.repo / "a.py", pid="4243"))
 
 
@@ -333,10 +333,10 @@ def test_returning_to_its_branch_and_restoring_files_there_run(
     assert sandbox.bash(f"cd {made_for_feature} && {command}") == {}
 
 
-def test_allowing_the_main_checkout_does_not_allow_switching(
+def test_allowing_the_main_worktree_does_not_allow_switching(
     sandbox: Sandbox, made_for_feature: Path
 ):
-    sandbox.run("prompt", {"session_id": "s1", "prompt": "allow-main-checkout"})
+    sandbox.run("prompt", {"session_id": "s1", "prompt": "allow-main-worktree"})
     assert refused(sandbox.bash(f"git -C {made_for_feature} switch other"))
 
 
