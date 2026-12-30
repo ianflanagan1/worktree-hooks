@@ -123,7 +123,7 @@ class Sandbox:
             "GIT_COMMITTER_EMAIL": "t@example.com",
         }
         (self.repo / ".config").mkdir(parents=True)
-        (self.repo / ".config" / "pool-worktrees.toml").write_text('land_verify = "x"\n')
+        (self.repo / ".config" / "pool-worktrees.toml").write_text("lockfiles = []\n")
         (self.repo / ".gitignore").write_text("/cache/\n")
         self.git("init", "--quiet", "--initial-branch=main")
 
