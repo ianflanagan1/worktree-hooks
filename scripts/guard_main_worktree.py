@@ -2,7 +2,7 @@
 where work left uncommitted stops other sessions from landing.
 
 As `check`, Claude Code runs it before each Write, Edit, MultiEdit, NotebookEdit and Bash call. It
-refuses an edit of a file in such a checkout, and a `git commit` there, and says to take a pool
+refuses an edit of a file in such a worktree, and a `git commit` there, and says to take a pool
 worktree.
 It leaves alone:
 
@@ -147,9 +147,9 @@ def main(argv: list[str]) -> int:
         return 0
     if event.get("agent_type") == COMMIT_AGENT or _allowed(session):
         return 0
-    for target, checkout in _changes(event):
-        if checkout is not None:
-            _refuse(session, str(event.get("tool_name", "")), target, checkout)
+    for target, main_worktree in _changes(event):
+        if main_worktree is not None:
+            _refuse(session, str(event.get("tool_name", "")), target, main_worktree)
             return 0
     return 0
 
@@ -253,10 +253,10 @@ def _changes(event: dict) -> list[tuple[Path, Path | None]]:
     if not isinstance(path, str):
         return []
     file = (cwd / os.path.expanduser(path)).resolve()
-    checkout = _main_worktree(file.parent)
-    if checkout is not None and _is_untracked_by_design(checkout, file):
-        checkout = None
-    return [(file, checkout)]
+    main_worktree = _main_worktree(file.parent)
+    if main_worktree is not None and _is_untracked_by_design(main_worktree, file):
+        main_worktree = None
+    return [(file, main_worktree)]
 
 
 def _switch_away(event: dict) -> tuple[Path, str] | None:
@@ -306,8 +306,10 @@ def _main_worktree(directory: Path) -> Path | None:
     return None
 
 
-def _is_untracked_by_design(checkout: Path, file: Path) -> bool:
-    return (checkout / ".git") in file.parents or _git(checkout, "check-ignore", str(file))
+def _is_untracked_by_design(main_worktree: Path, file: Path) -> bool:
+    return (main_worktree / ".git") in file.parents or _git(
+        main_worktree, "check-ignore", str(file)
+    )
 
 
 def _git(repo: Path, *args: str) -> bool:
@@ -330,7 +332,7 @@ def _refuse_switch(worktree: Path, branch: str) -> None:
     _deny(reason, None)
 
 
-def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
+def _refuse(session: str, tool: str, target: Path, main_worktree: Path) -> None:
     now = time.time()
     recent = [entry for entry in _refusals() if entry["time"] > now - WEEK]
     _log({"time": now, "session": session, "tool": tool, "target": str(target)})
@@ -338,12 +340,12 @@ def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
     sessions = len({entry["session"] for entry in recent} | {session})
 
     reason = (
-        f"Not changing {target}: {checkout} is the main worktree of a repository on the agent "
+        f"Not changing {target}: {main_worktree} is the main worktree of a repository on the agent "
         "worktree pool, where other sessions land, so agents work in a pool worktree. Run the "
         "ianf-use-pool-worktree skill and make the change there. If you already have uncommitted "
         "changes here, move them: `git stash push --include-untracked -- <your files>` here, then "
         "`git stash pop` in the pool worktree. To test in the project's containers, land the work, "
-        "then run them in the checkout it landed on. If a pool worktree can't do it, tell the user "
+        "then run them in the worktree it landed on. If a pool worktree can't do it, tell the user "
         "why, and that they can allow this session with a prompt that has "
         f"{PERMISSION} on a line of its own. "
         "Don't write the file another way."

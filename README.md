@@ -32,7 +32,7 @@ It reads shell commands for `git commit` only, so a command can still change fil
 
 ## One branch, one worktree
 
-`stack-worktrees new <branch>` makes a worktree for one branch, and records the branch in the worktree's git directory. `guard_main_worktree.py` refuses a `git switch`, or a `git checkout` of a branch, that Claude runs there for any other branch: the containers' data belongs to the first one, and pool worktrees working for it can't land while no checkout has it. Switching back to the recorded branch, and restoring files with `git checkout`, are allowed. Only you can switch such a worktree, in your own terminal; `allow-main-worktree` doesn't change that.
+`stack-worktrees new <branch>` makes a worktree for one branch, and records the branch in the worktree's git directory. `guard_main_worktree.py` refuses a `git switch`, or a `git checkout` of a branch, that Claude runs there for any other branch: the containers' data belongs to the first one, and pool worktrees working for it can't land while no worktree has it. Switching back to the recorded branch, and restoring files with `git checkout`, are allowed. Only you can switch such a worktree, in your own terminal; `allow-main-worktree` doesn't change that.
 
 ## What's recorded
 
