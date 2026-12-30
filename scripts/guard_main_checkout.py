@@ -1,1 +1,0 @@
-guard_main_worktree.py
