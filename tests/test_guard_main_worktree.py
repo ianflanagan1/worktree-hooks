@@ -303,12 +303,11 @@ def test_an_event_that_cannot_be_read_stops_nothing(sandbox: Sandbox):
 @pytest.fixture
 def made_for_feature(sandbox: Sandbox) -> Path:
     """A worktree on the branch feature, recorded as `stack-worktrees new feature` records it."""
-    worktree = sandbox.repo.parent / "repo-wt1"
+    worktree = sandbox.repo.parent / "repo-stack-worktree-1"
     sandbox.git("branch", "other")
     sandbox.git("worktree", "add", "--quiet", "-b", "feature", str(worktree))
-    (sandbox.repo / ".git" / "worktrees" / "repo-wt1" / "stack-worktrees-branch").write_text(
-        "feature\n"
-    )
+    git_dir = sandbox.repo / ".git" / "worktrees" / "repo-stack-worktree-1"
+    (git_dir / "stack-worktrees-branch").write_text("feature\n")
     return worktree
 
 
