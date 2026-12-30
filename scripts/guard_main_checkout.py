@@ -2,18 +2,19 @@
 where work left uncommitted stops other sessions from landing.
 
 As `check`, Claude Code runs it before each Write, Edit, MultiEdit, NotebookEdit and Bash call. It
-refuses an edit of a file in such a checkout, and a `git commit` there, and says to take a slot.
+refuses an edit of a file in such a checkout, and a `git commit` there, and says to take a pool
+worktree.
 It leaves alone:
 
-- linked worktrees: the pool's slots, and those stack-worktrees makes;
-- a repository with no commit yet, which can't have a slot;
+- linked worktrees: pool worktrees, and those stack-worktrees makes;
+- a repository with no commit yet, which can't have a pool worktree;
 - files git ignores, and those in .git;
 - the agent that runs the /ianf-commit skills, which only the user starts;
 - a session the user has allowed.
 
 It also refuses to switch a worktree that stack-worktrees made to another branch than the one it was
-made for: its containers' data belongs to that branch, and slots land on it there. The user can
-still switch it.
+made for: its containers' data belongs to that branch, and pool worktrees land on it there. The
+user can still switch it.
 
 As `prompt`, Claude Code runs it on each prompt. A line of the prompt that is exactly
 `allow-main-checkout`, outside anything pasted, allows the session until its process ends.
@@ -322,8 +323,8 @@ def _git(repo: Path, *args: str) -> bool:
 def _refuse_switch(worktree: Path, branch: str) -> None:
     reason = (
         f"Not switching {worktree}: stack-worktrees made it for the branch {branch}, whose data "
-        "its containers hold and which pool slots land on there. Leave it on that branch. If the "
-        "work belongs on another branch, ask the user to open a worktree for it with "
+        "its containers hold and which pool worktrees land on there. Leave it on that branch. If "
+        "the work belongs on another branch, ask the user to open a worktree for it with "
         "`stack-worktrees new <branch>`."
     )
     _deny(reason, None)
@@ -338,12 +339,13 @@ def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
 
     reason = (
         f"Not changing {target}: {checkout} is the main checkout of a repository on the agent "
-        "worktree pool, where other sessions land, so agents work in a slot. Run the ianf-slot "
-        "skill and make the change there. If you already have uncommitted changes here, move "
-        "them: `git stash push --include-untracked -- <your files>` here, then `git stash pop` in "
-        "the slot. To test in the project's containers, land the work, then run them in the "
-        "checkout it landed on. If a slot can't do it, tell the user why, and that they can allow "
-        f"this session with a prompt that has {PERMISSION} on a line of its own. "
+        "worktree pool, where other sessions land, so agents work in a pool worktree. Run the "
+        "ianf-use-pool-worktree skill and make the change there. If you already have uncommitted "
+        "changes here, move them: `git stash push --include-untracked -- <your files>` here, then "
+        "`git stash pop` in the pool worktree. To test in the project's containers, land the work, "
+        "then run them in the checkout it landed on. If a pool worktree can't do it, tell the user "
+        "why, and that they can allow this session with a prompt that has "
+        f"{PERMISSION} on a line of its own. "
         "Don't write the file another way."
     )
     message = None
@@ -354,12 +356,12 @@ def _refuse(session: str, tool: str, target: Path, checkout: Path) -> None:
         )
         reason += (
             f" This is refusal {in_session} of this session. Stop, and tell the user what you "
-            "are trying to do and why a slot hasn't worked."
+            "are trying to do and why a pool worktree hasn't worked."
         )
     elif in_session == 1 and sessions % WEEKLY_SESSIONS == 0:
         message = (
             f"guard-main-checkout has refused {sessions} sessions in the last 7 days. The guidance "
-            f"on slots or the hook may need a change: see {_state() / 'refusals.jsonl'}."
+            f"on pool worktrees or the hook may need a change: see {_state() / 'refusals.jsonl'}."
         )
     _deny(reason, message)
 

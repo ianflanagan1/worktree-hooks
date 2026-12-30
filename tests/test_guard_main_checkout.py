@@ -189,7 +189,7 @@ def reason(output: dict) -> str:
 def test_an_edit_in_the_main_checkout_is_refused_and_told_to_take_a_slot(sandbox: Sandbox):
     output = sandbox.edit(sandbox.repo / "src" / "new.py")
     assert refused(output)
-    assert "ianf-slot" in reason(output)
+    assert "ianf-use-pool-worktree" in reason(output)
     assert "systemMessage" not in output
 
 
