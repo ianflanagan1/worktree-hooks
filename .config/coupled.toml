@@ -1,0 +1,6 @@
+#:schema https://raw.githubusercontent.com/ianflanagan1/coupled/main/schema/coupled.v1.json
+version = 1
+exclude = []
+registry-file = "coupled-registry.toml"
+markers-show-relations = false
+markers-point-to-registry = false
